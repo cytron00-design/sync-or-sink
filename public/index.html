@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sync or Sink 💕 - Couple's Real-Time Game</title>
+  <meta name="description" content="Play the ultimate couple's game online. No download needed. Real-time sync gameplay.">
+
+  <!-- Google AdSense (Replace with your ID) -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-YOUR_ID" crossorigin="anonymous"></script>
+
+  <!-- Stripe -->
+  <script src="https://js.stripe.com/v3/"></script>
+
+  <!-- Socket.IO -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Poppins', 'sans-serif'],
+          },
+          animation: {
+            'bounce-slow': 'bounce 2s infinite',
+            'pulse-slow': 'pulse 3s infinite',
+            'float': 'float 3s ease-in-out infinite',
+            'shake': 'shake 0.5s ease-in-out',
+            'pop': 'pop 0.3s ease-out',
+            'slide-up': 'slideUp 0.5s ease-out',
+            'slide-in': 'slideIn 0.4s ease-out',
+            'scale-in': 'scaleIn 0.3s ease-out',
+            'heart-beat': 'heartBeat 1.5s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' },
+            },
+            shake: {
+              '0%, 100%': { transform: 'translateX(0)' },
+              '25%': { transform: 'translateX(-5px)' },
+              '75%': { transform: 'translateX(5px)' },
+            },
+            pop: {
+              '0%': { transform: 'scale(0.5)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(20px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            },
+            slideIn: {
+              '0%': { transform: 'translateX(-20px)', opacity: '0' },
+              '100%': { transform: 'translateX(0)', opacity: '1' },
+            },
+            scaleIn: {
+              '0%': { transform: 'scale(0.9)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+            heartBeat: {
+              '0%, 100%': { transform: 'scale(1)' },
+              '14%': { transform: 'scale(1.3)' },
+              '28%': { transform: 'scale(1)' },
+              '42%': { transform: 'scale(1.3)' },
+              '70%': { transform: 'scale(1)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Inter', sans-serif; overscroll-behavior: none; }
+    .glass {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .glass-dark {
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #f43f5e, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .gradient-bg {
+      background: linear-gradient(135deg, #ffe4e6 0%, #f3e8ff 50%, #e0e7ff 100%);
+    }
+    .card-shadow {
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .input-focus:focus {
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
+      border-color: #a855f7;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #f43f5e, #a855f7);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(168, 85, 247, 0.3);
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    .answer-card {
+      transition: all 0.3s ease;
+    }
+    .answer-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
+    }
+    .match-glow {
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+    }
+    .miss-glow {
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+    }
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      animation: particle-float 2s ease-out forwards;
+    }
+    @keyframes particle-float {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-100px) scale(0); opacity: 0; }
+    }
+    .ad-container {
+      min-height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.5);
+      border-radius: 12px;
+      margin: 12px 0;
+    }
+    .premium-badge {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: white;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .streak-flame {
+      animation: flame-flicker 0.5s ease-in-out infinite alternate;
+    }
+    @keyframes flame-flicker {
+      0% { transform: scale(1) rotate(-2deg); }
+      100% { transform: scale(1.1) rotate(2deg); }
+    }
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    /* Hide scrollbar */
+    ::-webkit-scrollbar { width: 0; height: 0; }
+
+    /* Loading shimmer */
+    .shimmer {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+<!-- Adsterra Popunder -->
+<script src="https://pl30500322.effectivecpmnetwork.com/d9/30/08/d930087ac50eef280107758cbe8c8ed8.js"></script>
+</head>
+<body class="gradient-bg min-h-screen">
+  <div id="app" class="min-h-screen flex flex-col">
+
+    <!-- ==================== TOP AD BANNER ==================== -->
+    <div id="ad-top" class="ad-container mx-4 mt-2">
+      <div class="text-xs text-gray-400">Advertisement</div>
+      <!-- Google AdSense Ad -->
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-YOUR_ID"
+           data-ad-slot="YOUR_SLOT_TOP"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </div>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 flex items-center justify-center p-4">
+      <div class="w-full max-w-md mx-auto">
+
+        <!-- ===== SCREEN 1: LANDING ===== -->
+        <div id="screen-landing" class="animate-scale-in">
+          <div class="text-center mb-8">
+            <div class="relative inline-block mb-4">
+              <div class="text-7xl animate-float">💕</div>
+              <div class="absolute -top-2 -right-2 text-2xl animate-bounce-slow">✨</div>
+              <div class="absolute -bottom-1 -left-3 text-xl animate-pulse-slow">💖</div>
+            </div>
+            <h1 class="font-display text-5xl font-bold gradient-text mb-3 leading-tight">
+              SYNC<br>OR SINK
+            </h1>
+            <p class="text-gray-500 text-lg font-medium">How well do you really know each other?</p>
+          </div>
+
+          <!-- Free Play Counter -->
+          <div class="glass rounded-2xl p-4 mb-6 text-center card-shadow">
+            <div class="flex items-center justify-center gap-2 mb-2">
+              <span class="text-2xl">🎮</span>
+              <span class="text-sm font-semibold text-gray-600">Free Rounds Today</span>
+            </div>
+            <div class="flex items-center justify-center gap-1">
+              <span id="free-rounds" class="text-3xl font-bold text-purple-600">3</span>
+              <span class="text-gray-400 text-sm">/ 3 left</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+              <div id="free-bar" class="bg-gradient-to-r from-rose-400 to-purple-500 h-2 rounded-full transition-all" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <button onclick="goToVibe()" class="w-full py-4 btn-primary text-white rounded-2xl font-display font-bold text-lg shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all">
+              💕 Play Together Now
+            </button>
+            <button onclick="showJoinScreen()" class="w-full py-4 glass text-gray-700 rounded-2xl font-semibold text-lg card-shadow border border-gray-200 hover:bg-white/90 transition-all flex items-center justify-center gap-2">
+              <span>🔗</span> Join a Room
+            </button>
+            <button onclick="showPremiumModal()" class="w-full py-4 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 rounded-2xl font-semibold text-lg card-shadow border border-amber-200 hover:from-amber-200 hover:to-orange-200 transition-all flex items-center justify-center gap-2">
+              <span>⭐</span> Unlock Premium
+            </button>
+          </div>
+
+          <div class="mt-6 flex items-center justify-center gap-4 text-xs text-gray-400">
+            <span class="flex items-center gap-1">📱 No download</span>
+            <span>•</span>
+            <span class="flex items-center gap-1">⚡ Real-time</span>
+            <span>•</span>
+            <span class="flex items-center gap-1">🔒 Private</span>
+          </div>
+
+          <!-- Social Proof -->
+          <div class="mt-6 text-center">
+            <div class="flex items-center justify-center gap-1 mb-1">
+              <span class="text-yellow-400">⭐⭐⭐⭐⭐</span>
+            </div>
+            <p class="text-xs text-gray-400">12,847 couples played today</p>
+          </div>
+        </div>
+
+        <!-- ===== SCREEN 2: PICK VIBE ===== -->
+        <div id="screen-vibe" class="hidden animate-slide-up">
+          <button onclick="showScreen('screen-landing')" class="mb-4 text-gray-400 hover:text-gray-600 flex items-center gap-1 text-sm font-medium">
+            ← Back
+          </button>
+
+          <h2 class="font-display text-2xl font-bold text-gray-800 mb-2">Pick a Vibe</h2>
+          <p class="text-gray-400 text-sm mb-6">Choose the mood for your game</p>
+
+          <div class="space-y-3">
+            <button onclick="createRoom('sweet')" class="w-full p-4 glass rounded-2xl card-shadow hover:shadow-xl transition-all text-left group border border-rose-100 hover:border-rose-300">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-100 to-rose-200 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">🌹</div>
+                <div class="flex-1">
+                  <div class="font-display font-bold text-gray-800 group-hover:text-rose-600 transition-colors">Sweet & Romantic</div>
+                  <div class="text-sm text-gray-400">Warm fuzzies guaranteed</div>
+                </div>
+                <span class="text-gray-300 text-xl">→</span>
+              </div>
+            </button>
+
+            <button onclick="createRoom('deep')" class="w-full p-4 glass rounded-2xl card-shadow hover:shadow-xl transition-all text-left group border border-purple-100 hover:border-purple-300">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-100 to-purple-200 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">🧠</div>
+                <div class="flex-1">
+                  <div class="font-display font-bold text-gray-800 group-hover:text-purple-600 transition-colors">Deep & Real <span class="premium-badge">2x POINTS</span></div>
+                  <div class="text-sm text-gray-400">High risk, high reward</div>
+                </div>
+                <span class="text-gray-300 text-xl">→</span>
+              </div>
+            </button>
+
+            <button onclick="createRoom('funny')" class="w-full p-4 glass rounded-2xl card-shadow hover:shadow-xl transition-all text-left group border border-yellow-100 hover:border-yellow-300">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-yellow-100 to-yellow-200 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">😂</div>
+                <div class="flex-1">
+                  <div class="font-display font-bold text-gray-800 group-hover:text-yellow-600 transition-colors">Funny & Silly</div>
+                  <div class="text-sm text-gray-400">Laugh until you cry</div>
+                </div>
+                <span class="text-gray-300 text-xl">→</span>
+              </div>
+            </button>
+
+            <button onclick="showPremiumModal()" class="w-full p-4 glass rounded-2xl card-shadow hover:shadow-xl transition-all text-left group border border-orange-100 hover:border-orange-300 relative overflow-hidden">
+              <div class="absolute top-0 right-0 bg-gradient-to-bl from-orange-400 to-transparent w-20 h-20 opacity-20"></div>
+              <div class="flex items-center gap-4 relative">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-100 to-orange-200 flex items-center justify-center text-3xl">🔥</div>
+                <div class="flex-1">
+                  <div class="font-display font-bold text-gray-800">Spicy & Flirty <span class="premium-badge">PREMIUM</span></div>
+                  <div class="text-sm text-gray-400">Turn up the heat 🔒</div>
+                </div>
+                <span class="text-orange-400 text-xl">🔒</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== SCREEN 3: NAME INPUT ===== -->
+        <div id="screen-name" class="hidden animate-slide-up">
+          <button onclick="showScreen('screen-vibe')" class="mb-4 text-gray-400 hover:text-gray-600 flex items-center gap-1 text-sm font-medium">
+            ← Back
+          </button>
+
+          <div class="text-center mb-8">
+            <div class="text-5xl mb-4">👋</div>
+            <h2 class="font-display text-2xl font-bold text-gray-800">What's your name?</h2>
+            <p class="text-gray-400 text-sm mt-1">Your partner will see this</p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="glass rounded-2xl p-4 card-shadow">
+              <input type="text" id="player-name" placeholder="Enter your name..." maxlength="20"
+                class="w-full bg-transparent text-xl font-semibold text-gray-800 placeholder-gray-300 focus:outline-none text-center"
+                onkeypress="if(event.key==='Enter')confirmName()">
+            </div>
+
+            <button onclick="confirmName()" id="name-btn" disabled
+              class="w-full py-4 bg-gray-300 text-gray-500 rounded-2xl font-display font-bold text-lg transition-all">
+              Continue →
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== SCREEN 4: WAITING ROOM ===== -->
+        <div id="screen-waiting" class="hidden animate-scale-in">
+          <div class="glass rounded-3xl p-8 card-shadow text-center">
+            <div class="text-5xl mb-4 animate-pulse">🔗</div>
+            <h2 class="font-display text-xl font-bold text-gray-800 mb-2">Room Created!</h2>
+            <p class="text-gray-400 text-sm mb-6">Share this code with your partner</p>
+
+            <div class="bg-gradient-to-r from-purple-50 to-rose-50 rounded-2xl p-4 mb-4 border-2 border-dashed border-purple-200">
+              <div class="font-mono text-4xl font-bold tracking-[0.3em] text-purple-600" id="room-code">----</div>
+            </div>
+
+            <div class="flex gap-2 mb-6">
+              <button onclick="copyRoomCode()" class="flex-1 py-3 bg-gray-100 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-200 transition flex items-center justify-center gap-2">
+                📋 Copy
+              </button>
+              <button onclick="shareRoom()" class="flex-1 py-3 bg-gray-100 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-200 transition flex items-center justify-center gap-2">
+                📤 Share
+              </button>
+            </div>
+
+            <div class="flex items-center justify-center gap-2 text-sm text-gray-400">
+              <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              Waiting for partner...
+            </div>
+
+            <!-- QR Code placeholder -->
+            <div class="mt-4 p-3 bg-white rounded-xl inline-block">
+              <div class="w-24 h-24 bg-gray-100 rounded-lg flex items-center justify-center text-2xl">
+                📱
+              </div>
+              <div class="text-xs text-gray-400 mt-1">Scan to join</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== SCREEN 5: JOIN ROOM ===== -->
+        <div id="screen-join" class="hidden animate-slide-up">
+          <button onclick="showScreen('screen-landing')" class="mb-4 text-gray-400 hover:text-gray-600 flex items-center gap-1 text-sm font-medium">
+            ← Back
+          </button>
+
+          <div class="text-center mb-8">
+            <div class="text-5xl mb-4">🎯</div>
+            <h2 class="font-display text-2xl font-bold text-gray-800">Join a Room</h2>
+            <p class="text-gray-400 text-sm mt-1">Enter the code your partner shared</p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="glass rounded-2xl p-4 card-shadow">
+              <input type="text" id="join-name" placeholder="Your name..." maxlength="20"
+                class="w-full bg-transparent text-lg font-semibold text-gray-800 placeholder-gray-300 focus:outline-none text-center mb-3 border-b border-gray-100 pb-2">
+              <input type="text" id="join-code" placeholder="Room code (e.g., SYNC-84)" maxlength="10"
+                class="w-full bg-transparent text-2xl font-mono font-bold text-gray-800 placeholder-gray-300 focus:outline-none text-center uppercase"
+                oninput="this.value = this.value.toUpperCase()"
+                onkeypress="if(event.key==='Enter')joinRoom()">
+            </div>
+
+            <button onclick="joinRoom()" id="join-btn" disabled
+              class="w-full py-4 bg-gray-300 text-gray-500 rounded-2xl font-display font-bold text-lg transition-all">
+              Join Room →
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== SCREEN 6: GAMEPLAY ===== -->
+        <div id="screen-game" class="hidden">
+          <!-- Game Header -->
+          <div class="flex justify-between items-center mb-3">
+            <button onclick="confirmLeave()" class="text-gray-400 hover:text-red-400 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <div class="text-center">
+              <div class="text-xs text-gray-400 font-medium">ROUND</div>
+              <div class="font-display font-bold text-gray-800 text-lg">
+                <span id="current-round">1</span><span class="text-gray-300">/</span><span id="total-rounds">5</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-gray-400 font-medium">SCORE</div>
+              <div class="font-display font-bold text-purple-600 text-lg" id="score-display">0</div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full bg-gray-200 rounded-full h-2 mb-4 overflow-hidden">
+            <div id="progress-bar" class="h-full rounded-full transition-all duration-700 ease-out" style="width: 0%; background: linear-gradient(90deg, #f43f5e, #a855f7);"></div>
+          </div>
+
+          <!-- Question Card -->
+          <div class="glass rounded-3xl p-6 card-shadow mb-4 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-rose-100/50 to-transparent rounded-bl-full"></div>
+            <div class="relative">
+              <div class="flex items-center gap-2 mb-3">
+                <span id="vibe-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-600">🌹 Sweet</span>
+                <span id="multiplier-badge" class="hidden px-2 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-600">2x</span>
+              </div>
+              <h3 id="question-text" class="text-xl font-display font-bold text-gray-800 leading-relaxed">
+                Loading question...
+              </h3>
+              <p class="text-xs text-gray-400 mt-3 flex items-center gap-1">
+                <span>💡</span> Answer for BOTH — yourself AND your partner
+              </p>
+            </div>
+          </div>
+
+          <!-- Answer Inputs -->
+          <div class="space-y-3 mb-4">
+            <div class="answer-card glass rounded-2xl p-4 card-shadow border-l-4 border-blue-400">
+              <label class="text-sm font-bold text-gray-600 mb-2 block flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-xs">👤</span>
+                About YOU:
+              </label>
+              <input type="text" id="answer-self" placeholder="Your answer..." maxlength="50"
+                class="w-full bg-gray-50/50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none input-focus transition-all"
+                oninput="checkReady()">
+            </div>
+
+            <div class="answer-card glass rounded-2xl p-4 card-shadow border-l-4 border-pink-400">
+              <label class="text-sm font-bold text-gray-600 mb-2 block flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-pink-100 flex items-center justify-center text-xs">💕</span>
+                About YOUR PARTNER:
+              </label>
+              <input type="text" id="answer-partner" placeholder="What you think theirs is..." maxlength="50"
+                class="w-full bg-gray-50/50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none input-focus transition-all"
+                oninput="checkReady()">
+            </div>
+          </div>
+
+          <!-- Partner Status -->
+          <div class="flex items-center justify-center gap-2 text-sm text-gray-400 mb-4" id="partner-status">
+            <div class="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
+            <span id="partner-status-text">Partner is answering...</span>
+          </div>
+
+          <!-- Ready Button -->
+          <button id="ready-btn" onclick="submitAnswers()" disabled
+            class="w-full py-4 rounded-2xl font-display font-bold text-lg transition-all duration-300 bg-gray-300 text-gray-500 cursor-not-allowed">
+            Ready 💕
+          </button>
+
+          <!-- Rewarded Ad Option -->
+          <button onclick="showRewardedAd()" class="mt-3 w-full py-2 text-sm text-purple-500 hover:text-purple-700 transition flex items-center justify-center gap-1">
+            <span>📺</span> Watch ad for +1 bonus round
+          </button>
+        </div>
+
+        <!-- ===== SCREEN 7: THE REVEAL ===== -->
+        <div id="screen-reveal" class="hidden text-center">
+          <div class="mb-4 animate-pop">
+            <div class="text-6xl" id="reveal-emoji">✨</div>
+          </div>
+
+          <h2 class="font-display text-2xl font-bold text-gray-800 mb-6 animate-slide-up">The Big Reveal!</h2>
+
+          <!-- Player 1 Card -->
+          <div id="reveal-p1-card" class="glass rounded-2xl p-5 card-shadow mb-3 text-left animate-slide-in" style="animation-delay: 0.1s">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-sm" id="p1-avatar">A</div>
+              <div>
+                <span class="font-bold text-gray-800" id="p1-name">Player 1</span>
+                <div class="text-xs text-gray-400" id="p1-result">Guessed correctly!</div>
+              </div>
+              <div class="ml-auto text-2xl" id="p1-check">✅</div>
+            </div>
+            <div class="space-y-2 text-sm bg-gray-50/50 rounded-xl p-3">
+              <div class="flex justify-between">
+                <span class="text-gray-500">About themselves:</span>
+                <span class="font-semibold text-gray-800" id="p1-self">-</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-500">About partner:</span>
+                <span class="font-semibold text-gray-800" id="p1-partner">-</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Player 2 Card -->
+          <div id="reveal-p2-card" class="glass rounded-2xl p-5 card-shadow mb-4 text-left animate-slide-in" style="animation-delay: 0.2s">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-pink-600 flex items-center justify-center text-white font-bold text-sm" id="p2-avatar">R</div>
+              <div>
+                <span class="font-bold text-gray-800" id="p2-name">Player 2</span>
+                <div class="text-xs text-gray-400" id="p2-result">Guessed correctly!</div>
+              </div>
+              <div class="ml-auto text-2xl" id="p2-check">✅</div>
+            </div>
+            <div class="space-y-2 text-sm bg-gray-50/50 rounded-xl p-3">
+              <div class="flex justify-between">
+                <span class="text-gray-500">About themselves:</span>
+                <span class="font-semibold text-gray-800" id="p2-self">-</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-500">About partner:</span>
+                <span class="font-semibold text-gray-800" id="p2-partner">-</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Score Result -->
+          <div id="result-card" class="rounded-2xl p-5 card-shadow mb-6 text-white animate-pop" style="animation-delay: 0.3s">
+            <div class="text-4xl font-display font-bold mb-1" id="points-earned">+20</div>
+            <div class="text-sm opacity-90 font-medium" id="result-text">Perfect Sync! 💕</div>
+            <div class="mt-2 text-xs opacity-75" id="result-detail">Both of you guessed right!</div>
+          </div>
+
+          <!-- Reactions -->
+          <div class="flex justify-center gap-4 mb-6 animate-pop" style="animation-delay: 0.4s">
+            <button onclick="sendReaction('😂')" class="text-4xl hover:scale-125 transition transform hover:-translate-y-1">😂</button>
+            <button onclick="sendReaction('❤️')" class="text-4xl hover:scale-125 transition transform hover:-translate-y-1">❤️</button>
+            <button onclick="sendReaction('😮')" class="text-4xl hover:scale-125 transition transform hover:-translate-y-1">😮</button>
+            <button onclick="sendReaction('😤')" class="text-4xl hover:scale-125 transition transform hover:-translate-y-1">😤</button>
+          </div>
+
+          <button onclick="nextRound()" class="w-full py-4 btn-primary text-white rounded-2xl font-display font-bold text-lg shadow-lg animate-pop" style="animation-delay: 0.5s">
+            Next Round →
+          </button>
+        </div>
+
+        <!-- ===== SCREEN 8: GAME OVER ===== -->
+        <div id="screen-final" class="hidden text-center">
+          <div class="glass rounded-3xl p-8 card-shadow animate-scale-in">
+            <div class="text-6xl mb-2">🏆</div>
+            <h2 class="font-display text-3xl font-bold text-gray-800 mb-1">Game Over!</h2>
+            <p class="text-gray-400 text-sm mb-6">Here's how in-sync you are...</p>
+
+            <!-- Sync Score -->
+            <div class="relative inline-block mb-4">
+              <svg class="w-40 h-40 transform -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#f3f4f6" stroke-width="8"/>
+                <circle id="sync-circle" cx="50" cy="50" r="45" fill="none" stroke="url(#gradient)" stroke-width="8"
+                  stroke-dasharray="283" stroke-dashoffset="283" stroke-linecap="round"
+                  class="transition-all duration-2000 ease-out"/>
+                <defs>
+                  <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#f43f5e"/>
+                    <stop offset="100%" style="stop-color:#a855f7"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-5xl font-display font-bold gradient-text" id="sync-percentage">0%</span>
+                <span class="text-xs text-gray-400 font-medium">IN SYNC</span>
+              </div>
+            </div>
+
+            <!-- Scores -->
+            <div class="bg-gray-50/80 rounded-xl p-4 mb-4 text-left">
+              <div class="text-sm font-bold text-gray-700 mb-2">Final Scores:</div>
+              <div id="final-scores" class="space-y-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Highlights -->
+            <div class="bg-purple-50/80 rounded-xl p-4 mb-6 text-left">
+              <div class="text-sm font-bold text-purple-800 mb-2">💡 Highlights:</div>
+              <div class="text-sm text-gray-600 space-y-1">
+                <div>🔥 Best Match: Round 3 — +20 points</div>
+                <div>💔 Worst Miss: Round 5 — -10 points</div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <button onclick="playAgain()" class="w-full py-3 btn-primary text-white rounded-2xl font-display font-bold shadow-lg">
+                🔄 Play Again
+              </button>
+              <button onclick="shareResult()" class="w-full py-3 glass text-gray-700 rounded-2xl font-semibold card-shadow border border-gray-200 hover:bg-white/90 transition-all">
+                📤 Share Result
+              </button>
+              <button onclick="showPremiumModal()" class="w-full py-3 bg-gradient-to-r from-amber-400 to-orange-500 text-white rounded-2xl font-semibold shadow-lg hover:shadow-xl transition-all">
+                ⭐ Unlock Premium — $4.99/week
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ==================== BOTTOM AD BANNER ==================== -->
+    <div id="ad-bottom" class="ad-container mx-4 mb-2">
+      <div class="text-xs text-gray-400">Advertisement</div>
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-YOUR_ID"
+           data-ad-slot="YOUR_SLOT_BOTTOM"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </div>
+
+    <!-- ==================== PREMIUM MODAL ==================== -->
+    <div id="premium-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="hidePremiumModal()"></div>
+      <div class="relative bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-scale-in">
+        <button onclick="hidePremiumModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-xl">✕</button>
+
+        <div class="text-center mb-6">
+          <div class="text-5xl mb-3">⭐</div>
+          <h3 class="font-display text-2xl font-bold text-gray-800">Go Premium</h3>
+          <p class="text-gray-400 text-sm mt-1">Unlock the full experience</p>
+        </div>
+
+        <div class="space-y-3 mb-6">
+          <div class="flex items-center gap-3 text-sm text-gray-600">
+            <span class="text-green-500 text-lg">✓</span>
+            <span>Unlimited rounds daily</span>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-gray-600">
+            <span class="text-green-500 text-lg">✓</span>
+            <span>🔥 Spicy & Flirty questions</span>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-gray-600">
+            <span class="text-green-500 text-lg">✓</span>
+            <span>No ads, ever</span>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-gray-600">
+            <span class="text-green-500 text-lg">✓</span>
+            <span>Custom themes & avatars</span>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-gray-600">
+            <span class="text-green-500 text-lg">✓</span>
+            <span>Relationship insights dashboard</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <button onclick="subscribe('weekly')" class="w-full py-3 bg-gradient-to-r from-rose-400 to-purple-500 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-between px-4">
+            <span>Weekly</span>
+            <span class="text-lg">$4.99<span class="text-xs opacity-75">/week</span></span>
+          </button>
+          <button onclick="subscribe('monthly')" class="w-full py-3 bg-gradient-to-r from-purple-400 to-indigo-500 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-between px-4 relative overflow-hidden">
+            <div class="absolute top-0 right-0 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-bl-lg">BEST VALUE</div>
+            <span>Monthly</span>
+            <span class="text-lg">$9.99<span class="text-xs opacity-75">/month</span></span>
+          </button>
+          <button onclick="subscribe('lifetime')" class="w-full py-3 bg-gradient-to-r from-amber-400 to-orange-500 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-between px-4">
+            <span>Lifetime</span>
+            <span class="text-lg">$49.99<span class="text-xs opacity-75">once</span></span>
+          </button>
+        </div>
+
+        <p class="text-xs text-gray-400 text-center mt-4">Cancel anytime. No commitment.</p>
+      </div>
+    </div>
+
+    <!-- ==================== REWARDED AD MODAL ==================== -->
+    <div id="rewarded-ad-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+      <div class="relative bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center">
+        <div class="text-5xl mb-3">📺</div>
+        <h3 class="font-display text-xl font-bold text-gray-800 mb-2">Watch a Short Ad</h3>
+        <p class="text-gray-400 text-sm mb-4">Get +1 bonus round for free!</p>
+        <div class="bg-gray-100 rounded-xl p-4 mb-4">
+          <div class="text-xs text-gray-400 mb-1">Ad playing...</div>
+          <div class="w-full bg-gray-300 rounded-full h-2">
+            <div id="ad-progress" class="bg-purple-500 h-2 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <button onclick="completeRewardedAd()" class="w-full py-3 bg-gradient-to-r from-green-400 to-emerald-500 text-white rounded-xl font-bold shadow-lg">
+          Skip (Demo)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+    <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 space-y-2 pointer-events-none"></div>
+
+    <!-- ==================== REACTION OVERLAY ==================== -->
+    <div id="reaction-overlay" class="fixed inset-0 pointer-events-none z-40 flex items-center justify-center"></div>
+
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="text-center py-6 text-xs text-gray-400">
+      <div class="flex items-center justify-center gap-4 mb-2">
+        <a href="/privacy.html" class="hover:text-purple-500 transition">Privacy Policy</a>
+        <span>•</span>
+        <a href="/about.html" class="hover:text-purple-500 transition">About</a>
+        <span>•</span>
+        <a href="/contact.html" class="hover:text-purple-500 transition">Contact</a>
+        <span>•</span>
+        <a href="/terms.html" class="hover:text-purple-500 transition">Terms</a>
+      </div>
+      <p>© 2026 Sync or Sink. All rights reserved.</p>
+    </footer>
+  </div>
+
+  <script src="/js/game.js"></script>
+<!-- Adsterra Social Bar -->
+<script src="https://pl30500323.effectivecpmnetwork.com/1f/18/e9/1f18e9bca469788eeec065da92ef34a8.js"></script>
+</body>
+</html>
